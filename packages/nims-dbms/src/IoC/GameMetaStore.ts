@@ -16,6 +16,11 @@ export class GameMetaStore {
       description: observable,
       date: observable,
       preGameDate: observable,
+      setSaveTime: action,
+      setName: action,
+      setDescription: action,
+      setDate: action,
+      setPreGameDate: action,
       set: action,
     });
   }
