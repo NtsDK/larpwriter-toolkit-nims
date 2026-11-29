@@ -3,6 +3,9 @@ import * as Constants from "../nimsConstants";
 import { PC, CU, Errors } from "nims-dbms-core";
 import { Database, ILocalDBMS, ProfileItem, Profiles, ProfileStructure, ProfileStructureItem } from "../domain";
 import { ProfileFieldTypesNames, ProfileTypes } from "../nimsConstants";
+import { ProfilesStore } from "../IoC/ProfileStore";
+import { getCharacterProfilesStore, getCharacterProfileStructureStore, getPlayerProfilesStore, getPlayerProfileStructureStore } from "../IoC";
+import { ProfileStructureStore } from "../IoC/ProfileStructureStore";
 
 // ((callback2) => {
 //     function profilesAPI(LocalDBMS, opts) {
@@ -10,42 +13,66 @@ import { ProfileFieldTypesNames, ProfileTypes } from "../nimsConstants";
 //             R, Constants, Errors, addListener, CU, PC
 //         } = opts;
 
-function getPath(type: ProfileTypes) {
-  if (type === "character") return ["Characters"];
-  if (type === "player") return ["Players"];
-  return null;
+// function getPath(type: ProfileTypes) {
+//   if (type === "character") return ["Characters"];
+//   if (type === "player") return ["Players"];
+//   return null;
+// }
+// function getStructurePath(type) {
+//   if (type === "character") return ["CharacterProfileStructure"];
+//   if (type === "player") return ["PlayerProfileStructure"];
+//   return null;
+// }
+
+function getProfilesStore(type: ProfileTypes): ProfilesStore {
+  if (type === "character") {
+    return getCharacterProfilesStore();
+  }
+  if (type === "player") {
+    return getPlayerProfilesStore();
+  }
+  throw new Error("unexpected type " + type);
 }
-function getStructurePath(type) {
-  if (type === "character") return ["CharacterProfileStructure"];
-  if (type === "player") return ["PlayerProfileStructure"];
-  return null;
+function getProfileStructure(type: ProfileTypes): ProfileStructure {
+  if (type === "character") {
+    return getCharacterProfileStructureStore().get();
+  }
+  if (type === "player") {
+    return getPlayerProfileStructureStore().get();
+  }
+  throw new Error("unexpected type " + type);
 }
 
+// function getProfiles(type: ProfileTypes): Profiles {
+//   return getProfilesStore(type).get();
+// }
 function getProfiles(database: Database, type: ProfileTypes): Profiles {
-  if (type === "character") {
-    return database.Characters;
-  }
-  if (type === "player") {
-    return database.Players;
-  }
-  throw new Error("unexpected type " + type);
+  return getProfilesStore(type).get();
+  // if (type === "character") {
+  //   return database.Characters;
+  // }
+  // if (type === "player") {
+  //   return database.Players;
+  // }
+  // throw new Error("unexpected type " + type);
 }
-function getProfileStructure(database: Database, type: ProfileTypes): ProfileStructure {
-  if (type === "character") {
-    return database.CharacterProfileStructure;
-  }
-  if (type === "player") {
-    return database.PlayerProfileStructure;
-  }
-  throw new Error("unexpected type " + type);
-}
+// function getProfileStructure(database: Database, type: ProfileTypes): ProfileStructure {
+//   if (type === "character") {
+//     return database.CharacterProfileStructure;
+//   }
+//   if (type === "player") {
+//     return database.PlayerProfileStructure;
+//   }
+//   throw new Error("unexpected type " + type);
+// }
 
 const typeCheck = (type) => PC.chainCheck([PC.isString(type), PC.elementFromEnum(type, Constants.profileTypes)]);
 
 export function getProfileNamesArray(this: ILocalDBMS, { type }: { type: ProfileTypes }): Promise<string[]> {
   return new Promise((resolve, reject) => {
     PC.precondition(typeCheck(type), reject, () => {
-      resolve(Object.keys(getProfiles(this.database, type)).sort(CU.charOrdA));
+      resolve(getProfilesStore(type).getProfileNamesArray());
+      // resolve(Object.keys(getProfiles(this.database, type)).sort(CU.charOrdA));
     });
   });
 }
@@ -54,10 +81,11 @@ export function getProfileNamesArray(this: ILocalDBMS, { type }: { type: Profile
 export function getProfile(this: ILocalDBMS, { type, name }: { type: ProfileTypes, name: string }): Promise<ProfileItem> {
   return new Promise((resolve, reject) => {
     PC.precondition(typeCheck(type), reject, () => {
-      const container = getProfiles(this.database, type);
-      PC.precondition(PC.entityExistsCheck(name, R.keys(container)), reject, () => {
-        resolve(R.clone(container[name]));
-      });
+      resolve(getProfilesStore(type).getProfile(name));
+      // const container = getProfiles(this.database, type);
+      // PC.precondition(PC.entityExistsCheck(name, R.keys(container)), reject, () => {
+      //   resolve(R.clone(container[name]));
+      // });
     });
   });
 }
@@ -65,7 +93,8 @@ export function getProfile(this: ILocalDBMS, { type, name }: { type: ProfileType
 export function getAllProfiles(this: ILocalDBMS, { type }: { type: ProfileTypes }): Promise<Profiles> {
   return new Promise((resolve, reject) => {
     PC.precondition(typeCheck(type), reject, () => {
-      resolve(R.clone(getProfiles(this.database, type)));
+      resolve(getProfilesStore(type).profiles);
+      // resolve(R.clone(getProfiles(this.database, type)));
     });
   });
 }
@@ -79,19 +108,22 @@ export function createProfile(this: ILocalDBMS, { type, characterName }: { type:
         PC.createEntityCheck2(characterName, R.keys(container), "entity-living-name", `entity-of-${type}`),
         reject,
         () => {
-          const newCharacter = {
-            name: characterName,
-          };
-          getProfileStructure(this.database, type).forEach((profileSettings) => {
-            if (profileSettings.type === "enum") {
-              newCharacter[profileSettings.name] = profileSettings.value.split(",")[0];
-            } else if (profileSettings.type === "multiEnum") {
-              newCharacter[profileSettings.name] = "";
-            } else {
-              newCharacter[profileSettings.name] = profileSettings.value;
-            }
-          });
-          getProfiles(this.database, type)[characterName] = newCharacter;
+          getProfilesStore(type).createProfile(characterName);
+          // const newCharacter = {
+          //   name: characterName,
+          // };
+          // const profileStructure = getProfileStructure(type);
+          // // getProfileStructure(this.database, type).forEach((profileSettings) => {
+          // profileStructure.forEach((profileSettings) => {
+          //   if (profileSettings.type === "enum") {
+          //     newCharacter[profileSettings.name] = profileSettings.value.split(",")[0];
+          //   } else if (profileSettings.type === "multiEnum") {
+          //     newCharacter[profileSettings.name] = "";
+          //   } else {
+          //     newCharacter[profileSettings.name] = profileSettings.value;
+          //   }
+          // });
+          // getProfiles(this.database, type)[characterName] = newCharacter;
           this.ee.emit("createProfile", arguments);
           resolve();
         }
@@ -106,10 +138,11 @@ export function renameProfile(this: ILocalDBMS, { type, fromName, toName }:
     PC.precondition(typeCheck(type), reject, () => {
       const container = getProfiles(this.database, type);
       PC.precondition(PC.renameEntityCheck(fromName, toName, R.keys(container)), reject, () => {
-        const data = container[fromName];
-        data.name = toName;
-        container[toName] = data;
-        delete container[fromName];
+        getProfilesStore(type).renameProfile(fromName, toName);
+        // const data = container[fromName];
+        // data.name = toName;
+        // container[toName] = data;
+        // delete container[fromName];
         this.ee.emit("renameProfile", arguments);
         resolve();
       });
@@ -124,7 +157,8 @@ export function removeProfile(this: ILocalDBMS, { type, characterName }:
     PC.precondition(typeCheck(type), reject, () => {
       const container = getProfiles(this.database, type);
       PC.precondition(PC.removeEntityCheck(characterName, R.keys(container)), reject, () => {
-        delete container[characterName];
+        // delete container[characterName];
+        getProfilesStore(type).removeProfile(characterName);
         this.ee.emit("removeProfile", arguments);
         resolve();
       });
@@ -159,7 +193,8 @@ export function updateProfileField(
   return new Promise((resolve, reject) => {
     PC.precondition(typeCheck(type), reject, () => {
       const container = getProfiles(this.database, type);
-      const containerStructure = getProfileStructure(this.database, type);
+      const containerStructure = getProfileStructure(type);
+      // const containerStructure = getProfileStructure(this.database, type);
       const arr = [
         PC.entityExistsCheck(characterName, R.keys(container)),
         PC.entityExistsCheck(
@@ -169,118 +204,136 @@ export function updateProfileField(
         PC.getValueCheck(itemType)(value),
       ];
       PC.precondition(PC.chainCheck(arr), reject, () => {
-        const itemDesc = containerStructure.find(((el) => el.name === fieldName))!;
-        PC.precondition(typeSpecificPreconditions(itemType, itemDesc, value), reject, () => {
-          const profileInfo = container[characterName];
-          switch (itemType) {
-            case "text":
-            case "string":
-            case "enum":
-            case "multiEnum":
-            case "checkbox":
-              profileInfo[fieldName] = value;
-              break;
-            case "number":
-              profileInfo[fieldName] = Number(value);
-              break;
-            default:
-              reject(new Errors.InternalError("errors-unexpected-switch-argument", [itemType]));
-          }
-          resolve();
-        });
+        // const itemDesc = containerStructure.find(((el) => el.name === fieldName))!;
+        // PC.precondition(typeSpecificPreconditions(itemType, itemDesc, value), reject, () => {
+        //   const profileInfo = container[characterName];
+        //   switch (itemType) {
+        //     case "text":
+        //     case "string":
+        //     case "enum":
+        //     case "multiEnum":
+        //     case "checkbox":
+        //       profileInfo[fieldName] = value;
+        //       break;
+        //     case "number":
+        //       profileInfo[fieldName] = Number(value);
+        //       break;
+        //     default:
+        //       reject(new Errors.InternalError("errors-unexpected-switch-argument", [itemType]));
+        //   }
+        getProfilesStore(type).updateProfileField(characterName, fieldName, itemType, value);
+        resolve();
+        // });
       });
     });
   });
 }
 
-function _createProfileItem(this: ILocalDBMS, [{ type, name, itemType, value }] = []) {
+function _createProfileItem(this: ILocalDBMS, [{ type, name, itemType, value }]: [
+  { type: ProfileTypes, name: string, itemType: ProfileFieldTypesNames, value }
+]) {
   // throw new Error(arguments);
-  const profileSet = getProfiles(this.database, type);
-  Object.keys(profileSet).forEach((characterName) => {
-    profileSet[characterName][name] = value;
-  });
+  // const profileSet = getProfiles(this.database, type);
+  // Object.keys(profileSet).forEach((characterName) => {
+  //   getProfilesStore(type).updateProfileField(characterName, name, itemType, value);
+  //   // profileSet[characterName][name] = value;
+  // });
+  getProfilesStore(type).createProfileItem(name, itemType, value);
 }
 
 // addListener('createProfileItem', _createProfileItem);
 
-function _removeProfileItem(this: ILocalDBMS, [{ type, index, profileItemName }] = []) {
-  const profileSet = getProfiles(this.database, type);
-  Object.keys(profileSet).forEach((characterName) => {
-    delete profileSet[characterName][profileItemName];
-  });
+function _removeProfileItem(this: ILocalDBMS, [{ type, profileItemName }]: [{ type: ProfileTypes, profileItemName: string }]) {
+  // const profileSet = getProfiles(this.database, type);
+  // Object.keys(profileSet).forEach((characterName) => {
+  //   delete profileSet[characterName][profileItemName];
+  // });
+  getProfilesStore(type).removeProfileItem(profileItemName);
 }
 
 // addListener('removeProfileItem', _removeProfileItem);
 
-function _changeProfileItemType(this: ILocalDBMS, [{ type, profileItemName, newType }] = []) {
-  const profileSet = getProfiles(this.database, type);
-  Object.keys(profileSet).forEach((characterName) => {
-    profileSet[characterName][profileItemName] = Constants.profileFieldTypes[newType].value;
-  });
+function _changeProfileItemType(this: ILocalDBMS, [{ type, profileItemName, newType }]:
+  [{ type: ProfileTypes, profileItemName: string, newType: ProfileFieldTypesNames }]) {
+  // const profileSet = getProfiles(this.database, type);
+  // Object.keys(profileSet).forEach((characterName) => {
+  //   profileSet[characterName][profileItemName] = Constants.profileFieldTypes[newType].value;
+  // });
+  getProfilesStore(type).changeProfileItemType(profileItemName, newType);
 }
 
 // addListener('changeProfileItemType', _changeProfileItemType);
 
-function _renameProfileItem(this: ILocalDBMS, [{ type, newName, oldName }] = []) {
-  const profileSet = getProfiles(this.database, type);
-  Object.keys(profileSet).forEach((characterName) => {
-    const tmp = profileSet[characterName][oldName];
-    delete profileSet[characterName][oldName];
-    profileSet[characterName][newName] = tmp;
-  });
+function _renameProfileItem(this: ILocalDBMS, [{ type, newName, oldName }]:
+  [{ type: ProfileTypes, newName: string, oldName: string }]) {
+  // const profileSet = getProfiles(this.database, type);
+  // Object.keys(profileSet).forEach((characterName) => {
+  //   const tmp = profileSet[characterName][oldName];
+  //   delete profileSet[characterName][oldName];
+  //   profileSet[characterName][newName] = tmp;
+  // });
+  getProfilesStore(type).renameProfileItem(newName, oldName);
 }
 
 // addListener('renameProfileItem', _renameProfileItem);
 
-function _replaceEnumValue(this: ILocalDBMS, [{ type, profileItemName, defaultValue, newOptionsMap }] = []) {
-  const profileSet = getProfiles(this.database, type);
-  Object.keys(profileSet).forEach((characterName) => {
-    const enumValue = profileSet[characterName][profileItemName];
-    // @ts-ignore
-    if (!newOptionsMap[enumValue]) {
-      profileSet[characterName][profileItemName] = defaultValue;
-    }
-  });
+function _replaceEnumValue(this: ILocalDBMS, [{ type, profileItemName, defaultValue, newOptionsMap }]:
+  [{ type: ProfileTypes, profileItemName: string, defaultValue: any, newOptionsMap: Record<string, boolean> }]) {
+  // const profileSet = getProfiles(this.database, type);
+  // Object.keys(profileSet).forEach((characterName) => {
+  //   const enumValue = profileSet[characterName][profileItemName];
+  //   // @ts-ignore
+  //   if (!newOptionsMap[enumValue]) {
+  //     profileSet[characterName][profileItemName] = defaultValue;
+  //   }
+  // });
+  getProfilesStore(type).replaceEnumValue(profileItemName, defaultValue, newOptionsMap);
 }
 
 // addListener('replaceEnumValue', _replaceEnumValue);
 
-function _replaceMultiEnumValue(this: ILocalDBMS, [{ type, profileItemName, defaultValue, newOptionsMap }] = []) {
-  const profileSet = getProfiles(this.database, type);
-  Object.keys(profileSet).forEach((characterName) => {
-    let value = profileSet[characterName][profileItemName];
-    if (typeof value === "string" && value !== "") {
-      const value2 = R.intersection(value.split(","), R.keys(newOptionsMap));
-      profileSet[characterName][profileItemName] = value2.join(",");
-    }
-  });
+function _replaceMultiEnumValue(this: ILocalDBMS, [{ type, profileItemName, defaultValue, newOptionsMap }]:
+  [{ type: ProfileTypes, profileItemName: string, defaultValue: any, newOptionsMap: Record<string, boolean> }]) {
+  // const profileSet = getProfiles(this.database, type);
+  // Object.keys(profileSet).forEach((characterName) => {
+  //   let value = profileSet[characterName][profileItemName];
+  //   if (typeof value === "string" && value !== "") {
+  //     const value2 = R.intersection(value.split(","), R.keys(newOptionsMap));
+  //     profileSet[characterName][profileItemName] = value2.join(",");
+  //   }
+  // });
+  getProfilesStore(type).replaceMultiEnumValue(profileItemName, defaultValue, newOptionsMap);
 }
 
 // addListener('replaceMultiEnumValue', _replaceMultiEnumValue);
 
-function _renameEnumValue(this: ILocalDBMS, [{ type, profileItemName, fromValue, toValue }] = []) {
-  const profileSet = getProfiles(this.database, type);
-  Object.keys(profileSet).forEach((characterName) => {
-    const enumValue = profileSet[characterName][profileItemName];
-    if (enumValue === fromValue) {
-      profileSet[characterName][profileItemName] = toValue;
-    }
-  });
+function _renameEnumValue(this: ILocalDBMS, [{ type, profileItemName, fromValue, toValue }]:
+  [{ type: ProfileTypes, profileItemName: string, fromValue: string, toValue: string }]) {
+  // const profileSet = getProfiles(this.database, type);
+  // Object.keys(profileSet).forEach((characterName) => {
+  //   const enumValue = profileSet[characterName][profileItemName];
+  //   if (enumValue === fromValue) {
+  //     profileSet[characterName][profileItemName] = toValue;
+  //   }
+  // });
+  getProfilesStore(type).renameEnumValue(profileItemName, fromValue, toValue);
 }
 // addListener('renameEnumValue', _renameEnumValue);
 
-function _renameMultiEnumValue(this: ILocalDBMS, [{ type, profileItemName, fromValue, toValue }] = []) {
-  const profileSet = getProfiles(this.database, type);
-  Object.keys(profileSet).forEach((characterName) => {
-    const value = profileSet[characterName][profileItemName];
-    if (typeof value === "string" && value !== "") {
-      const list = value.split(",");
-      if (R.includes(fromValue, list)) {
-        list[R.indexOf(fromValue, list)] = toValue;
-        profileSet[characterName][profileItemName] = list.join(",");
-      }
-    }
-  });
+function _renameMultiEnumValue(this: ILocalDBMS, [{ type, profileItemName, fromValue, toValue }]:
+  [{ type: ProfileTypes, profileItemName: string, fromValue: string, toValue: string }]) {
+  // const profileSet = getProfiles(this.database, type);
+  // Object.keys(profileSet).forEach((characterName) => {
+  //   const value = profileSet[characterName][profileItemName];
+  //   if (typeof value === "string" && value !== "") {
+  //     const list = value.split(",");
+  //     if (R.includes(fromValue, list)) {
+  //       list[R.indexOf(fromValue, list)] = toValue;
+  //       profileSet[characterName][profileItemName] = list.join(",");
+  //     }
+  //   }
+  // });
+  getProfilesStore(type).renameMultiEnumValue(profileItemName, fromValue, toValue);
 }
 // addListener('renameMultiEnumValue', _renameMultiEnumValue);
 //     }

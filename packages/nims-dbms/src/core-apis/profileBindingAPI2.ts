@@ -15,22 +15,21 @@ export function getProfileBindings(this: ILocalDBMS): Promise<ProfileBindings> {
   return Promise.resolve(R.clone(this.database.ProfileBindings));
 }
 
-export function getExtendedProfileBindings(this: ILocalDBMS) {
+export function getExtendedProfileBindings(this: ILocalDBMS): Promise<[string, string][]> {
   let characters = R.keys(this.database.Characters);
   let players = R.keys(this.database.Players);
   const bindings = R.clone(this.database.ProfileBindings);
   characters = R.difference(characters, R.keys(bindings));
   players = R.difference(players, R.values(bindings));
 
-  const bindingData = R.reduce(
-    R.concat,
-    [],
-    [
-      R.toPairs(bindings),
-      R.zip(characters, R.repeat("", characters.length)),
-      R.zip(R.repeat("", players.length), players),
-    ]
-  );
+  const bindingData: [string, string][] = R.toPairs(bindings);
+  for (const character of characters) {
+    bindingData.push([character, ""]);
+  }
+  for (const player of players) {
+    bindingData.push(["", player]);
+  }
+
   return Promise.resolve(bindingData);
 }
 
