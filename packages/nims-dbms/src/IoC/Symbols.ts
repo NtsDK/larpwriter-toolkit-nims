@@ -4,4 +4,5 @@ export const IOC_IDS = {
   PlayerProfileStructureStore: Symbol("PlayerProfileStructureStore"),
   CharacterProfilesStore: Symbol("CharacterProfilesStore"),
   PlayerProfilesStore: Symbol("PlayerProfilesStore"),
+  ProfileBindingStore: Symbol("ProfileBindingStore"),
 }

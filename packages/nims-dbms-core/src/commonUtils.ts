@@ -91,3 +91,9 @@ export const sanitizeStr2FileName = (input, replacement = "") => {
     .replace(windowsTrailingRe, replacement);
   return sanitized.substring(0, 255);
 };
+
+export function assert(condition: any, msg?: string): asserts condition {
+  if (!condition) {
+    throw new Error(msg);
+  }
+}

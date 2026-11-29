@@ -5,6 +5,7 @@ import { IOC_IDS } from "./Symbols";
 import { GameMetaStore } from "./GameMetaStore";
 import { ProfileStructureStore } from "./ProfileStructureStore";
 import { ProfilesStore } from "./ProfileStore";
+import { ProfileBindingStore } from "./ProfileBindingStore";
 
 export const iocContainer = new Container();
 
@@ -14,4 +15,5 @@ export function initIoCContainer() {
   iocContainer.bind(IOC_IDS.PlayerProfileStructureStore).to(ProfileStructureStore).inSingletonScope();
   iocContainer.bind(IOC_IDS.CharacterProfilesStore).to(ProfilesStore).inSingletonScope();
   iocContainer.bind(IOC_IDS.PlayerProfilesStore).to(ProfilesStore).inSingletonScope();
+  iocContainer.bind(IOC_IDS.ProfileBindingStore).to(ProfileBindingStore).inSingletonScope();
 }

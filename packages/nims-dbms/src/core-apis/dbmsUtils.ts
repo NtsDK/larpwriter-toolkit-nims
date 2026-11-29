@@ -1,18 +1,23 @@
 import * as R from "ramda";
 import { CU } from "nims-dbms-core";
 import { Database } from "../domain";
+import { getProfileBindingStore } from "../IoC";
+import { toJS } from "mobx";
 
 export function _getProfileBinding(type: "character" | "player", name: string, db: Database): [string, string] {
-  let arr: [string, string];
-  if (type === "character") {
-    const bindings = db.ProfileBindings;
-    arr = [name, bindings[name] || ""];
-  } else {
-    const bindings = R.invertObj(db.ProfileBindings);
-    arr = [bindings[name] || "", name];
-  }
-  return arr;
+  return getProfileBindingStore().getProfileBinding(type, name);
 }
+// export function _getProfileBinding(type: "character" | "player", name: string, db: Database): [string, string] {
+//   let arr: [string, string];
+//   if (type === "character") {
+//     const bindings = db.ProfileBindings;
+//     arr = [name, bindings[name] || ""];
+//   } else {
+//     const bindings = R.invertObj(db.ProfileBindings);
+//     arr = [bindings[name] || "", name];
+//   }
+//   return arr;
+// }
 
 const rel2RelKey = R.pipe(R.props(["starter", "ender"]), R.sort(CU.charOrdA), JSON.stringify);
 export const _rel2RelKey = rel2RelKey;

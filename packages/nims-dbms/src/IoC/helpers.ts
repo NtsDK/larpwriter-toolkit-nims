@@ -1,5 +1,6 @@
 import { iocContainer } from "./container";
 import { GameMetaStore } from "./GameMetaStore";
+import { ProfileBindingStore } from "./ProfileBindingStore";
 import { ProfilesStore } from "./ProfileStore";
 import { ProfileStructureStore } from "./ProfileStructureStore";
 import { IOC_IDS } from "./Symbols";
@@ -18,5 +19,8 @@ export function getCharacterProfilesStore(): ProfilesStore {
 }
 export function getPlayerProfilesStore(): ProfilesStore {
   return iocContainer.get<ProfilesStore>(IOC_IDS.PlayerProfilesStore);
+}
+export function getProfileBindingStore(): ProfileBindingStore {
+  return iocContainer.get<ProfileBindingStore>(IOC_IDS.ProfileBindingStore);
 }
 
