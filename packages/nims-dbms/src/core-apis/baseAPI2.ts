@@ -7,7 +7,7 @@ import * as Migrator from "../db-utils/migrator";
 import * as Constants from "../nimsConstants";
 import { PC } from "nims-dbms-core";
 import type { Database, GameMeta, ILocalDBMS } from "../domain";
-import { getCharacterProfilesStore, getCharacterProfileStructureStore, getGameMetaStore, getPlayerProfilesStore, getPlayerProfileStructureStore, getProfileBindingStore } from "../IoC";
+import { getCharacterProfilesStore, getCharacterProfileStructureStore, getGameMetaStore, getPlayerProfilesStore, getPlayerProfileStructureStore, getProfileBindingStore, getRelationsStore } from "../IoC";
 import { MetaInfoDates, MetaInfoStrings } from "../nimsConstants";
 
 // ((callback2) => {
@@ -39,6 +39,8 @@ export function getDatabase(this: ILocalDBMS) {
   this.database.Players = playersStore.get();
   const profileBindingStore = getProfileBindingStore();
   this.database.ProfileBindings = profileBindingStore.get();
+  const relationsStore = getRelationsStore();
+  this.database.Relations = relationsStore.get();
   return Promise.resolve(R.clone(this.database));
 }
 
@@ -59,6 +61,8 @@ export function setDatabase(this: ILocalDBMS, { database }: { database: Database
       playersStore.set(this.database.Players, playerStructureStore);
       const profileBindingStore = getProfileBindingStore();
       profileBindingStore.set(this.database.ProfileBindings);
+      const relationsStore = getRelationsStore();
+      relationsStore.set(this.database.Relations);
       this.ee.emit("setDatabase", [{ database, reject }]);
       resolve();
     } catch (err) {

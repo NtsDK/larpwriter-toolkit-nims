@@ -26,10 +26,9 @@ export const _arr2RelKey = arr2RelKey;
 
 export function _getKnownCharacters(database: Database, characterName: string) {
   const stories = database.Stories;
-  // const knownCharacters: Record<string, Record<string, boolean>> = {};
-  const knownCharacters: Record<string, any> = {};
+  const knownCharacters: Record<string, Record<string, boolean>> = {};
+  // const knownCharacters: Record<string, any> = {};
   R.values(stories).forEach((story) => {
-    // @ts-ignore
     const filter = R.compose(R.not, R.isNil, R.prop(characterName), R.prop("characters"));
     story.events.filter(filter).forEach((event) => {
       R.keys(event.characters).forEach((charName) => {

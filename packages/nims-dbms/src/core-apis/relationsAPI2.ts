@@ -3,7 +3,8 @@ import * as Constants from "../nimsConstants";
 import { PC, CU } from "nims-dbms-core";
 import * as dbmsUtils from "./dbmsUtils";
 import { Database, ILocalDBMS, Relation } from "../domain";
-import { RelationEssences } from "../nimsConstants";
+import { ProfileTypes, RelationEssences } from "../nimsConstants";
+import { getRelationsStore } from "../IoC";
 
 // ((callback2) => {
 //     function relationsAPI(LocalDBMS, opts) {
@@ -18,12 +19,12 @@ import { RelationEssences } from "../nimsConstants";
 // const arr2RelKey = R.pipe(R.sort(CU.charOrdA), JSON.stringify);
 // dbmsUtils._arr2RelKey = arr2RelKey;
 
-const findRel = (fromCharacter: string, toCharacter: string, relations: Relation[]) => {
-  const findFunc = R.curry(
-    (fromCharacter2, toCharacter2, rel) => rel[fromCharacter2] !== undefined && rel[toCharacter2] !== undefined
-  );
-  return R.find(findFunc(fromCharacter, toCharacter), relations);
-};
+// const findRel = (fromCharacter: string, toCharacter: string, relations: Relation[]) => {
+//   const findFunc = R.curry(
+//     (fromCharacter2, toCharacter2, rel) => rel[fromCharacter2] !== undefined && rel[toCharacter2] !== undefined
+//   );
+//   return R.find(findFunc(fromCharacter, toCharacter), relations);
+// };
 
 // dbmsUtils._getKnownCharacters = (database, characterName) => {
 //     const stories = database.Stories;
@@ -41,83 +42,98 @@ const findRel = (fromCharacter: string, toCharacter: string, relations: Relation
 //     return knownCharacters;
 // };
 
-const characterCheck = (characterName: string, database: Database) =>
-  PC.chainCheck([PC.isString(characterName), PC.entityExists(characterName, R.keys(database.Characters))]);
+// const characterCheck = (characterName: string, database: Database) =>
+//   PC.chainCheck([PC.isString(characterName), PC.entityExists(characterName, R.keys(database.Characters))]);
 
-const charFilter = R.curry((char: string, data: Relation[]) => R.filter((rel) => rel[char] !== undefined, data));
+// const charFilter = R.curry((char: string, data: Relation[]) => R.filter((rel) => rel[char] !== undefined, data));
 
 export function getRelations(this: ILocalDBMS) {
-  return Promise.resolve(R.clone(this.database.Relations));
+  return Promise.resolve(getRelationsStore().get());
+  // return Promise.resolve(R.clone(this.database.Relations));
 }
 
 export function getRelationsSummary(this: ILocalDBMS, { characterName }: { characterName: string }) {
   return new Promise((resolve, reject) => {
-    PC.precondition(characterCheck(characterName, this.database), reject, () => {
-      const relData = R.clone(this.database.Relations);
-      const relations = charFilter(characterName, relData);
+    const relations = getRelationsStore().getRelationsWithCharacter(characterName);
 
-      resolve({
-        relations,
-        knownCharacters: dbmsUtils._getKnownCharacters(this.database, characterName),
-      });
+    resolve({
+      relations,
+      knownCharacters: dbmsUtils._getKnownCharacters(this.database, characterName),
     });
+    // PC.precondition(characterCheck(characterName, this.database), reject, () => {
+    //   // const relData = R.clone(this.database.Relations);
+    //   // const relations = charFilter(characterName, relData);
+    //   const relations = getRelationsStore().getRelationsWithCharacter(characterName);
+
+    //   resolve({
+    //     relations,
+    //     knownCharacters: dbmsUtils._getKnownCharacters(this.database, characterName),
+    //   });
+    // });
   });
 }
 
 export function getCharacterRelation(this: ILocalDBMS, { fromCharacter, toCharacter }:
   { fromCharacter: string, toCharacter: string }): Promise<Relation> {
   return new Promise((resolve, reject) => {
-    const relData = this.database.Relations;
-    const chain = PC.chainCheck([
-      characterCheck(fromCharacter, this.database),
-      characterCheck(toCharacter, this.database),
-      PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
-    ]);
-    PC.precondition(chain, reject, () => {
-      resolve(R.clone(findRel(fromCharacter, toCharacter, relData)!));
-    });
+    const relation = getRelationsStore().getCharacterRelation(fromCharacter, toCharacter);
+    resolve(relation);
+    // const relData = this.database.Relations;
+    // const chain = PC.chainCheck([
+    //   characterCheck(fromCharacter, this.database),
+    //   characterCheck(toCharacter, this.database),
+    //   PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
+    // ]);
+    // PC.precondition(chain, reject, () => {
+    //   resolve(R.clone(findRel(fromCharacter, toCharacter, relData)!));
+    // });
   });
 }
 
 export function createCharacterRelation(this: ILocalDBMS, { fromCharacter, toCharacter }:
   { fromCharacter: string, toCharacter: string }): Promise<void> {
   return new Promise((resolve, reject) => {
-    const relData = this.database.Relations;
-    const chain = PC.chainCheck([
-      characterCheck(fromCharacter, this.database),
-      characterCheck(toCharacter, this.database),
-      PC.createEntityCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
-    ]);
-    PC.precondition(chain, reject, () => {
-      relData.push({
-        origin: "",
-        starterTextReady: false,
-        enderTextReady: false,
-        essence: [],
-        [fromCharacter]: "",
-        [toCharacter]: "",
-        starter: fromCharacter,
-        ender: toCharacter,
-      });
-      resolve();
-    });
+    getRelationsStore().createCharacterRelation(fromCharacter, toCharacter);
+    resolve();
+    // const relData = this.database.Relations;
+    // const chain = PC.chainCheck([
+    //   characterCheck(fromCharacter, this.database),
+    //   characterCheck(toCharacter, this.database),
+    //   PC.createEntityCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
+    // ]);
+    // PC.precondition(chain, reject, () => {
+    //   // relData.push({
+    //   //   origin: "",
+    //   //   starterTextReady: false,
+    //   //   enderTextReady: false,
+    //   //   essence: [],
+    //   //   [fromCharacter]: "",
+    //   //   [toCharacter]: "",
+    //   //   starter: fromCharacter,
+    //   //   ender: toCharacter,
+    //   // });
+    //   // resolve();
+    // });
   });
 }
 
 export function removeCharacterRelation(this: ILocalDBMS, { fromCharacter, toCharacter }:
   { fromCharacter: string, toCharacter: string }): Promise<void> {
   return new Promise((resolve, reject) => {
-    const relData = this.database.Relations;
-    const chain = PC.chainCheck([
-      characterCheck(fromCharacter, this.database),
-      characterCheck(toCharacter, this.database),
-      PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
-    ]);
-    PC.precondition(chain, reject, () => {
-      const rel = findRel(fromCharacter, toCharacter, relData);
-      relData.splice(R.indexOf(rel, relData), 1);
-      resolve();
-    });
+    getRelationsStore().removeCharacterRelation(fromCharacter, toCharacter);
+    resolve();
+    // const relData = this.database.Relations;
+    // const chain = PC.chainCheck([
+    //   characterCheck(fromCharacter, this.database),
+    //   characterCheck(toCharacter, this.database),
+    //   PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
+    // ]);
+    // PC.precondition(chain, reject, () => {
+    //   // const rel = findRel(fromCharacter, toCharacter, relData);
+    //   // relData.splice(R.indexOf(rel, relData), 1);
+    //   getRelationsStore().removeCharacterRelation(fromCharacter, toCharacter);
+    //   resolve();
+    // });
   });
 }
 
@@ -127,21 +143,23 @@ export function setCharacterRelationText(
     { fromCharacter: string, toCharacter: string, character: string, text: string }
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    const relData = this.database.Relations;
-    const chain = PC.chainCheck([
-      characterCheck(fromCharacter, this.database),
-      characterCheck(toCharacter, this.database),
-      PC.isString(character),
-      PC.elementFromEnum(character, [fromCharacter, toCharacter]),
-      PC.isString(text),
-      PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
-    ]);
-    PC.precondition(chain, reject, () => {
-      const rel = findRel(fromCharacter, toCharacter, relData);
-      text = text.trim();
-      rel![character] = text;
-      resolve();
-    });
+    getRelationsStore().setCharacterRelationText(fromCharacter, toCharacter, character, text);
+    resolve();
+    // const relData = this.database.Relations;
+    // const chain = PC.chainCheck([
+    //   characterCheck(fromCharacter, this.database),
+    //   characterCheck(toCharacter, this.database),
+    //   PC.isString(character),
+    //   PC.elementFromEnum(character, [fromCharacter, toCharacter]),
+    //   PC.isString(text),
+    //   PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
+    // ]);
+    // PC.precondition(chain, reject, () => {
+    //   const rel = findRel(fromCharacter, toCharacter, relData);
+    //   text = text.trim();
+    //   rel![character] = text;
+    //   resolve();
+    // });
   });
 }
 
@@ -151,24 +169,26 @@ export function setRelationReadyStatus(
     { fromCharacter: string, toCharacter: string, character: string, ready: boolean }
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    const relData = this.database.Relations;
-    const chain = PC.chainCheck([
-      characterCheck(fromCharacter, this.database),
-      characterCheck(toCharacter, this.database),
-      PC.isString(character),
-      PC.elementFromEnum(character, [fromCharacter, toCharacter]),
-      PC.isBoolean(ready),
-      PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
-    ]);
-    PC.precondition(chain, reject, () => {
-      const rel = findRel(fromCharacter, toCharacter, relData)!;
-      if (rel.starter === character) {
-        rel.starterTextReady = ready;
-      } else {
-        rel.enderTextReady = ready;
-      }
-      resolve();
-    });
+    getRelationsStore().setRelationReadyStatus(fromCharacter, toCharacter, character, ready);
+    resolve();
+    // const relData = this.database.Relations;
+    // const chain = PC.chainCheck([
+    //   characterCheck(fromCharacter, this.database),
+    //   characterCheck(toCharacter, this.database),
+    //   PC.isString(character),
+    //   PC.elementFromEnum(character, [fromCharacter, toCharacter]),
+    //   PC.isBoolean(ready),
+    //   PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
+    // ]);
+    // PC.precondition(chain, reject, () => {
+    //   const rel = findRel(fromCharacter, toCharacter, relData)!;
+    //   if (rel.starter === character) {
+    //     rel.starterTextReady = ready;
+    //   } else {
+    //     rel.enderTextReady = ready;
+    //   }
+    //   resolve();
+    // });
   });
 }
 
@@ -178,70 +198,79 @@ export function setRelationEssenceStatus(
     { fromCharacter: string, toCharacter: string, essence: RelationEssences, flag: boolean }
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    const relData = this.database.Relations;
-    const chain = PC.chainCheck([
-      characterCheck(fromCharacter, this.database),
-      characterCheck(toCharacter, this.database),
-      PC.isString(essence),
-      PC.elementFromEnum(essence, Constants.relationEssences),
-      PC.isBoolean(flag),
-      PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
-    ]);
-    PC.precondition(chain, reject, () => {
-      const rel = findRel(fromCharacter, toCharacter, relData)!;
-      if (flag === true) {
-        rel.essence = R.uniq(R.append(essence, rel.essence));
-      } else {
-        rel.essence.splice(R.indexOf(essence, rel.essence), 1);
-      }
-      resolve();
-    });
+    getRelationsStore().setRelationEssenceStatus(fromCharacter, toCharacter, essence, flag);
+    resolve();
+    // const relData = this.database.Relations;
+    // const chain = PC.chainCheck([
+    //   characterCheck(fromCharacter, this.database),
+    //   characterCheck(toCharacter, this.database),
+    //   PC.isString(essence),
+    //   PC.elementFromEnum(essence, Constants.relationEssences),
+    //   PC.isBoolean(flag),
+    //   PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
+    // ]);
+    // PC.precondition(chain, reject, () => {
+    //   const rel = findRel(fromCharacter, toCharacter, relData)!;
+    //   if (flag === true) {
+    //     rel.essence = R.uniq(R.append(essence, rel.essence));
+    //   } else {
+    //     rel.essence.splice(R.indexOf(essence, rel.essence), 1);
+    //   }
+    //   resolve();
+    // });
   });
 }
 
 export function setOriginRelationText(this: ILocalDBMS, { fromCharacter, toCharacter, text }:
-  { fromCharacter: string, toCharacter: string, essence: RelationEssences, text: string }): Promise<void> {
+  { fromCharacter: string, toCharacter: string, text: string }): Promise<void> {
   return new Promise((resolve, reject) => {
-    const relData = this.database.Relations;
-    const chain = PC.chainCheck([
-      characterCheck(fromCharacter, this.database),
-      characterCheck(toCharacter, this.database),
-      PC.isString(text),
-      PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
-    ]);
-    PC.precondition(chain, reject, () => {
-      const rel = findRel(fromCharacter, toCharacter, relData)!;
-      text = text.trim();
-      rel.origin = text;
-      resolve();
-    });
+    getRelationsStore().setOriginRelationText(fromCharacter, toCharacter, text);
+    resolve();
+    // const relData = this.database.Relations;
+    // const chain = PC.chainCheck([
+    //   characterCheck(fromCharacter, this.database),
+    //   characterCheck(toCharacter, this.database),
+    //   PC.isString(text),
+    //   PC.entityExistsCheck(dbmsUtils._arr2RelKey([fromCharacter, toCharacter]), relData.map(dbmsUtils._rel2RelKey)),
+    // ]);
+    // PC.precondition(chain, reject, () => {
+    //   const rel = findRel(fromCharacter, toCharacter, relData)!;
+    //   text = text.trim();
+    //   rel.origin = text;
+    //   resolve();
+    // });
   });
 }
 
-function _renameCharacter(this: ILocalDBMS, [{ type, fromName, toName }] = []) {
+function _renameCharacter(this: ILocalDBMS, [{ type, fromName, toName }]:
+  [{ type: ProfileTypes, fromName: string, toName: string }]
+) {
   if (type === "player") return;
-  const relData = this.database.Relations;
-  const arrPair = R.partition(R.pipe(R.prop(fromName), R.isNil), relData);
-  arrPair[1] = arrPair[1].map((rel) => {
-    rel[toName] = rel[fromName];
-    delete rel[fromName];
-    if (rel.starter === fromName) {
-      rel.starter = toName;
-    }
-    if (rel.ender === fromName) {
-      rel.ender = toName;
-    }
-    return rel;
-  });
-  this.database.Relations = R.concat(arrPair[0], arrPair[1]);
+  getRelationsStore().onRenameCharacter(fromName, toName);
+  // const relData = this.database.Relations;
+  // const arrPair = R.partition(R.pipe(R.prop(fromName), R.isNil), relData);
+  // arrPair[1] = arrPair[1].map((rel) => {
+  //   rel[toName] = rel[fromName];
+  //   delete rel[fromName];
+  //   if (rel.starter === fromName) {
+  //     rel.starter = toName;
+  //   }
+  //   if (rel.ender === fromName) {
+  //     rel.ender = toName;
+  //   }
+  //   return rel;
+  // });
+  // this.database.Relations = R.concat(arrPair[0], arrPair[1]);
 }
 
 // addListener('renameProfile', _renameCharacter);
 
-function _removeCharacter(this: ILocalDBMS, [{ type, characterName }] = []) {
+function _removeCharacter(this: ILocalDBMS, [{ type, characterName }]:
+  [{ type: ProfileTypes, characterName: string }]) {
   if (type === "player") return;
-  const relData = this.database.Relations;
-  this.database.Relations = R.filter(R.pipe(R.prop(characterName), R.isNil), relData);
+  getRelationsStore().onRemoveCharacter(characterName);
+  // const relData = this.database.Relations;
+  // this.database.Relations = R.filter(R.pipe(R.prop(characterName), R.isNil), relData);
 }
 
 // addListener('removeProfile', _removeCharacter);
